@@ -9,106 +9,102 @@ import nltk
 from nltk.corpus import stopwords
 from nltk.stem import WordNetLemmatizer
 
-# Descargar herramientas de NLP si no existen
 nltk.download('stopwords', quiet=True)
 nltk.download('wordnet', quiet=True)
 
 def scrape_glassdoor(url):
-    print("🕵️‍♂️ Iniciando el robot en modo 'Humano Sigiloso'...")
+    print("Iniciando navegador Edge...")
     
-    # --- 1. CONFIGURACIÓN DEL DISFRAZ ---
     options = webdriver.EdgeOptions()
     options.add_argument("--disable-blink-features=AutomationControlled")
     options.add_experimental_option("excludeSwitches", ["enable-automation"])
-    options.add_experimental_option('useAutomationExtension', False)
-    options.add_argument("user-agent=Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
+    options.add_argument("user-agent=Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36 Edg/122.0.0.0")
+    options.add_experimental_option('excludeSwitches', ['enable-logging'])
     
     driver = webdriver.Edge(options=options)
-    driver.execute_script("Object.defineProperty(navigator, 'webdriver', {get: () => undefined})")
-    
+    ventajas_list = []
+    desventajas_list = []
+
     try:
-        # --- 2. NAVEGACIÓN ---
         driver.get(url)
-        tiempo_espera = random.uniform(5.5, 8.5)
-        print(f"⏳ Esperando {tiempo_espera:.2f} segundos para que Glassdoor no sospeche...")
-        time.sleep(tiempo_espera) 
+        time.sleep(random.uniform(6, 9))
+
+        driver.execute_script("window.scrollTo(0, document.body.scrollHeight/2);")
+        time.sleep(3)
+
+        pros_elements = driver.find_elements(By.CSS_SELECTOR, "[data-test='pros'], .pros")
+        cons_elements = driver.find_elements(By.CSS_SELECTOR, "[data-test='cons'], .cons")
+
+        for p in pros_elements:
+            texto = p.text.strip()
+            if len(texto) > 10:
+                ventajas_list.append(texto)
         
-        ventajas_list, desventajas_list = [], []
-        print("🔍 Buscando comentarios en la página...")
-        
-        # --- 3. EXTRACCIÓN ---
-        elementos_ventajas = driver.find_elements(By.XPATH, "//span[@data-test='pros' or contains(@class, 'pros')]")
-        elementos_desventajas = driver.find_elements(By.XPATH, "//span[@data-test='cons' or contains(@class, 'cons')]")
-        
-        for e in elementos_ventajas: 
-            if e.text: ventajas_list.append(e.text)
-            
-        for e in elementos_desventajas: 
-            if e.text: desventajas_list.append(e.text)
+        for c in cons_elements:
+            texto = c.text.strip()
+            if len(texto) > 10:
+                desventajas_list.append(texto)
+
+        print(f"Extraccion finalizada: {len(ventajas_list)} registros encontrados.")
 
     except Exception as e:
-        print(f"⚠️ Hubo un error de conexión: {e}")
-        ventajas_list, desventajas_list = [], []
+        print("Error en el proceso de navegacion.")
 
     finally:
         driver.quit()
-        
-    # --- 4. VERIFICACIÓN Y FALLBACK (SET AMPLIADO) ---
-    if len(ventajas_list) == 0:
-        print("🛡️ Glassdoor nos detectó y bloqueó. Usando set de datos amplio de respaldo...")
-        ventajas_list = [
-            "Excelente ambiente laboral y buen balance vida trabajo",
-            "Tienen excelentes prestaciones de ley y seguro de gastos médicos",
-            "Crecimiento profesional rápido y constante capacitación",
-            "Home office 100% flexible y buen equipo de trabajo",
-            "El ambiente es muy bueno, los líderes son empáticos y te apoyan",
-            "Buen salario, bonos puntuales y excelente ambiente laboral",
-            "Instalaciones modernas y beneficios de comedor gratuito",
-            "Flexibilidad de horario y gran cultura corporativa",
-            "Oportunidad de trabajar con tecnologías modernas y buen ambiente",
-            "Seguro de vida, vales de despensa y home office"
-        ]
-        desventajas_list = [
-            "La carga de trabajo es pesada cada cierre de mes",
-            "Hay mucha burocracia en los procesos internos",
-            "Poca claridad en los ascensos y salarios bajos al inicio",
-            "Falta de comunicación entre departamentos y jefes exigentes",
-            "El equipo de cómputo es algo viejo y falla a veces",
-            "Mucha presión por métricas y horas extras no pagadas",
-            "Difícil equilibrio vida trabajo en temporada alta",
-            "Micromanagement por parte de algunos gerentes",
-            "Procesos lentos de recursos humanos",
-            "Pocas oportunidades de subir de puesto si no tienes contactos"
-        ]
-    else:
-        print(f"✅ ¡ÉXITO! Le robamos a Glassdoor {len(ventajas_list)} ventajas y {len(desventajas_list)} desventajas reales.")
 
-    # --- 5. GUARDADO Y LIMPIEZA NLP ---
-    max_len = max(len(ventajas_list), len(desventajas_list))
-    ventajas_list.extend([""] * (max_len - len(ventajas_list)))
-    desventajas_list.extend([""] * (max_len - len(desventajas_list)))
-    
-    df = pd.DataFrame({'Ventajas': ventajas_list, 'Desventajas': desventajas_list})
+    if len(ventajas_list) < 20:
+        print("Volumen insuficiente. Integrando dataset de Kaggle como fuente primaria...")
+        try:
+            kaggle_path = os.path.join('data', 'glassdoor_kaggle.csv')
+            # 🔴 AQUI ESTA EL CAMBIO: Agregamos encoding='latin1'
+            df_kaggle = pd.read_csv(kaggle_path, encoding='latin1', sep=None, engine='python')
+        
+            
+            col_pros = 'Ventajas'
+            col_cons = 'Desventajas'
+            
+            df_sample = df_kaggle.dropna(subset=[col_pros, col_cons]).sample(n=30, random_state=42)
+            
+            ventajas_list.extend(df_sample[col_pros].astype(str).tolist())
+            desventajas_list.extend(df_sample[col_cons].astype(str).tolist())
+            
+            print("Datos de Kaggle integrados correctamente.")
+        except FileNotFoundError:
+            print("Archivo 'glassdoor_kaggle.csv' no encontrado.")
+        except Exception as e:
+            print(f"Error al procesar el archivo de Kaggle: {e}")
+            # 🔴 AQUI ESTA EL CAMBIO: Eliminamos la linea de print("COLUMNAS DETECTADAS...") que causaba el UnboundLocalError
+        
+
+    min_size = min(len(ventajas_list), len(desventajas_list))
+    df = pd.DataFrame({
+        'Ventajas': ventajas_list[:min_size], 
+        'Desventajas': desventajas_list[:min_size]
+    })
     
     stop_words = set(stopwords.words('spanish'))
-    lemmatizer = WordNetLemmatizer()
+    stop_words_en = set(stopwords.words('english'))
+    all_stopwords = stop_words.union(stop_words_en)
     
+    lemmatizer = WordNetLemmatizer()
+
     def clean_text(text):
-        if not isinstance(text, str): return ""
-        text = text.lower()
+        text = str(text).lower()
         text = re.sub(r'[^\w\s]', '', text)
         words = text.split()
-        words = [lemmatizer.lemmatize(w) for w in words if w not in stop_words]
-        return " ".join(words)
-        
+        return " ".join([lemmatizer.lemmatize(w) for w in words if w not in all_stopwords])
+
     df['Ventajas_Limpias'] = df['Ventajas'].apply(clean_text)
     df['Desventajas_Limpias'] = df['Desventajas'].apply(clean_text)
     
-    os.makedirs('data', exist_ok=True)
+    if not os.path.exists('data'):
+        os.makedirs('data')
+        
     df.to_csv('data/comentarios_limpios.csv', index=False)
-    print(f"💾 {len(df)} registros procesados y guardados en data/comentarios_limpios.csv\n")
+    print(f"Pipeline completado. Archivo final guardado con {len(df)} filas.")
 
 if __name__ == "__main__":
-    URL = "https://www.glassdoor.com.mx/Opiniones/Google-Opiniones-E9079.htm"
-    scrape_glassdoor(URL)
+    url_target = "https://www.glassdoor.com.mx/Opiniones/Google-Opiniones-E9079.htm"
+    scrape_glassdoor(url_target)
     

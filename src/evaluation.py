@@ -3,16 +3,22 @@ import matplotlib.pyplot as plt
 import seaborn as sns
 from sklearn.feature_extraction.text import CountVectorizer
 
-def graficar_ngramas(columna='Ventajas_Limpias', n=2):
+def graficar_ngramas(columna='Ventajas_Limpias', n=1):
     df = pd.read_csv('data/comentarios_limpios.csv')
     
     # Configuramos para buscar combinaciones de 2 palabras (Bigramas)
     cv = CountVectorizer(ngram_range=(n, n))
-    words_matrix = cv.fit_transform(df[columna].dropna())
-    
+    # --- PARCHE DE SEGURIDAD NLP ---
+    textos_limpios = df[columna].dropna().astype(str)
+        # Filtramos textos que hayan quedado casi vacíos tras limpiar la basura de Kaggle
+    textos_limpios = textos_limpios[textos_limpios.str.len() > 3] 
+        
+
+    words_matrix = cv.fit_transform(textos_limpios)
+
     # Sumamos las frecuencias
     counts = pd.DataFrame(words_matrix.sum(axis=0), 
-                         columns=cv.get_feature_names_out()).T
+                        columns=cv.get_feature_names_out()).T
     counts.columns = ['frecuencia']
     counts = counts.sort_values(by='frecuencia', ascending=False).head(10)
     
@@ -28,4 +34,5 @@ def graficar_ngramas(columna='Ventajas_Limpias', n=2):
 
 if __name__ == "__main__":
     graficar_ngramas()
-    
+
+
