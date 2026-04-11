@@ -1,31 +1,26 @@
 # Glassdoor NLP Project
 
-This project is designed to collect and analyze employee reviews from Glassdoor using Natural Language Processing. The main goal is to understand what people like and dislike about their workplaces by looking at the most common phrases and the general sentiment of their comments.
+This project is designed to collect and analyze employee reviews from Glassdoor using Natural Language Processing. The main goal is to go beyond the surface and understand what people genuinely like and dislike about their workplaces by analyzing the most common phrases and the overall sentiment of their comments.
 
 ## Dataset Extraction
-For this part, I used a tool called Selenium that acts like a robot to browse the Glassdoor website and read the comments. Since these websites often have security to block automated tools, I included a fallback list of 20 realistic reviews inside the code. This means that if the website blocks my access, the project will not stop; it will use those pre-saved reviews to finish the analysis.
+For the data collection phase, I used a tool called Selenium that acts like an automated browser to navigate Glassdoor and read the reviews. However, since websites like Glassdoor frequently block automated tools, I built a robust fallback mechanism into the code. If the scraper gets blocked or cannot find enough reviews, the project automatically switches to a backup dataset downloaded from Kaggle (glassdoor_kaggle.csv). The code is designed to handle different text encodings and map the correct columns on its own, ensuring the pipeline never stops unexpectedly.
 
 ## Model Construction
-The analysis is divided into two steps. First, I clean the text by removing common words like "the" or "and" (stopwords) and converting words to their basic form so they are easier to count. Second, I look for N-grams, which are just groups of two words that appear together often, like "good environment" or "long hours." I also used a sentiment analysis approach to see if the reviews are generally positive or negative based on the words used.
+The analysis is broken down into a few logical steps to make sense of the raw text:
+First, I clean the text by filtering out common "filler" words like "the" or "and" (known as stopwords) and converting words to their root form. This ensures that words like "working" and "worked" are treated as the same concept. The cleaned data is saved as a new file (comentarios_limpios.csv).
+Next, I look for N-grams, which is a technical way of identifying phrases that appear together frequently, such as "great environment" or "long hours." I also apply a sentiment analysis model to score whether the reviews are generally positive or negative. Finally, the script automatically generates a bar chart (ngramas_plot.png) to help visualize the most frequent topics at a glance.
 
 ## MLOps
-To keep everything organized, I used MLflow. This tool works like a diary for the project; every time I run the code, it automatically saves the parameters I used, the results of the analysis, and the graphs I generated. This way, I have a clear record of everything the model produced.
+To keep everything organized and reproducible, I integrated MLflow. You can think of it as an automated diary for the project. Every time I run the code, MLflow quietly records the parameters I used, the final sentiment scores, and the generated graphs. This guarantees that I always have a clear, historical record of what the model produced.
 
 ## Execution Guide
 
-To use this project, follow these simple steps:
+To run this project on your own machine, follow these steps:
 
 1. Download the code
-You can get the files from my GitHub repository by cloning it.
+You can get all the files by cloning this repository to your local computer.
 
 2. Install the necessary tools
-Open your terminal and run this command to install the libraries used in the project:
+Open your terminal and run this command to install all the required Python libraries:
+```bash 
 pip install -r requirements.txt
-
-3. Run the analysis
-To start the whole process (reading data, cleaning it, and creating graphs), run:
-python src/mlops_pipeline.py
-
-4. Save results to GitHub
-If you want to upload the latest results to the repository, you can use the automation script:
-python upload_results.py
